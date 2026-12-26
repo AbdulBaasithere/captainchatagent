@@ -1153,28 +1153,13 @@ app.post('/api/widget/:botId/feedback', async (req, res) => {
   }
 });
 
-async function startServer() {
-  app.all('/api/*', (_req, res) => {
-    res.status(404).json({
-      error: 'API endpoint not found on the server. Please refresh or republish the app.',
-    });
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({
+    error: 'API endpoint not found on the server. Please refresh or republish the app.',
   });
+});
 
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
-  }
-
+function registerErrorHandler(): void {
   app.use(
     (
       err: unknown,
@@ -1195,10 +1180,35 @@ async function startServer() {
       res.status(500).json({ error: 'An unexpected server error occurred.' });
     }
   );
+}
+
+async function startServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  registerErrorHandler();
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`captainAI Chat Agent server listening on http://localhost:${PORT}`);
   });
 }
 
-startServer();
+if (process.env.VERCEL) {
+  registerErrorHandler();
+} else {
+  startServer();
+}
+
+export default app;
